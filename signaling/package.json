@@ -1,0 +1,31 @@
+{
+  "name": "signaling",
+  "description": "",
+  "version": "1.0.0",
+  "type":"module",
+  "scripts": {
+    "postinstall": "motia install",
+    "dev": "motia dev",
+    "generate-types": "motia generate-types",
+    "build": "motia build",
+    "clean": "rm -rf dist node_modules python_modules .motia .mermaid"
+  },
+  "keywords": [
+    "motia"
+  ],
+  "dependencies": {
+    "motia": "^0.17.5-beta.186",
+    "zod": "^4.1.13",
+    "@motiadev/core": "0.17.5-beta.186",
+    "@motiadev/plugin-logs": "0.17.5-beta.186",
+    "@motiadev/plugin-states": "0.17.5-beta.186",
+    "@motiadev/plugin-endpoint": "0.17.5-beta.186",
+    "@motiadev/plugin-observability": "0.17.5-beta.186",
+    "@motiadev/plugin-bullmq": "0.17.5-beta.186"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3"
+  }
+}

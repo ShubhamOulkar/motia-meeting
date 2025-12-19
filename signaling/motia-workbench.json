@@ -1,0 +1,19 @@
+[
+  {
+    "id": "signaling",
+    "config": {
+      "steps\\signaling\\webrtc-signal.step.ts": {
+        "x": 0,
+        "y": 0
+      },
+      "steps\\signaling\\leave-room.step.ts": {
+        "x": 4,
+        "y": 151
+      },
+      "steps\\signaling\\join-room.step.ts": {
+        "x": 8,
+        "y": 302
+      }
+    }
+  }
+]
