@@ -48,7 +48,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
       for (const m of members) {
         if (m.userId === userId) continue
 
-        const pc = mesh.createPeer(m.userId, true)
+        const pc = mesh.createPeer(m.userId)
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
 
@@ -94,7 +94,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
       listener: async ({ userId: peerId }) => {
         if (peerId === userId) return
 
-        const pc = mesh.createPeer(peerId, true)
+        const pc = mesh.createPeer(peerId)
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
 
@@ -138,7 +138,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
         if (to !== userId) return
 
         let pc = mesh.peers.current.get(from)
-        if (!pc) pc = mesh.createPeer(from, false)
+        if (!pc) pc = mesh.createPeer(from)
 
         if (signal.sdp) {
           await pc.setRemoteDescription(signal.sdp)

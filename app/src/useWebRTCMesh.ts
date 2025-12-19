@@ -18,7 +18,7 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     }
   }, [])
 
-  const createPeer = (peerId: string, initiator: boolean) => {
+  const createPeer = (peerId: string) => {
     if (!localStream) throw new Error('Local stream not ready')
 
     const pc = new RTCPeerConnection({
