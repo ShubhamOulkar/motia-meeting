@@ -34,7 +34,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
   const mesh = useWebRTCMesh(roomId, userId)
 
   /* -------------------------------------------------- */
-  /* GLOBAL STREAM LOGGER (CRITICAL)                     */
+  /* GLOBAL STREAM LOGGER                  */
   /* -------------------------------------------------- */
   useStreamEventHandler(
     {
@@ -257,10 +257,13 @@ export function Room({ roomId, userId, username }: RoomProps) {
   /* -------------------------------------------------- */
   return (
     <div className="room">
+      <p>{roomId}</p>
       <div className="stage">
         <div className={`video-grid cols-${cols}`}>
           {mesh.remoteStreams.map(r => {
             const member = members.find(m => m.id === r.userId)
+
+            if(member?.username === username) return
 
             return (
               <div key={r.userId} className="video-tile">
