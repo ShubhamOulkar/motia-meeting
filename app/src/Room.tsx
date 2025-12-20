@@ -75,10 +75,8 @@ export function Room({ roomId, userId, username }: RoomProps) {
       if (!isOfferer) continue
 
         ; (async () => {
+          console.log('[OFFER] creating for', m.id)
           const pc = mesh.createPeer(m.id)
-
-          // 🔥 reset ICE generation
-          mesh.pendingCandidates.current.delete(m.id)
 
           const offer = await pc.createOffer()
           await pc.setLocalDescription(offer)
@@ -95,7 +93,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
           })
         })()
     }
-  }, [members, mesh, roomId, userId])
+  }, [members, mesh.localStream])
 
   /* ---------------- LOCAL VIDEO ---------------- */
 
@@ -125,29 +123,30 @@ export function Room({ roomId, userId, username }: RoomProps) {
       event,
       type: 'signal',
       listener: async ({ from, signal }) => {
-        const pc = mesh.peers.current.get(from)
-        if (!pc) return
+        let pc = mesh.peers.current.get(from)
 
-        /* ----- SDP ----- */
+        /* ---------- SDP ---------- */
         if (signal?.sdp) {
-          const desc = signal.sdp
+          // CREATE PC ONLY WHEN SDP ARRIVES
+          if (!pc) {
+            console.log('[PC] create on SDP', from)
+            pc = mesh.createPeer(from)
+          }
 
+          // STATE GUARDS (ABSOLUTELY REQUIRED)
           if (
-            desc.type === 'answer' &&
-            pc.signalingState !== 'have-local-offer'
-          ) return
-
-          if (
-            desc.type === 'offer' &&
+            signal.sdp.type === 'offer' &&
             pc.signalingState !== 'stable'
           ) return
 
-          // 🔥 new SDP = new ICE generation
-          mesh.pendingCandidates.current.delete(from)
+          if (
+            signal.sdp.type === 'answer' &&
+            pc.signalingState !== 'have-local-offer'
+          ) return
 
-          await pc.setRemoteDescription(desc)
+          await pc.setRemoteDescription(signal.sdp)
 
-          if (desc.type === 'offer') {
+          if (signal.sdp.type === 'offer') {
             const answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
 
@@ -162,15 +161,26 @@ export function Room({ roomId, userId, username }: RoomProps) {
               }),
             })
           }
+
+          // Flush queued ICE AFTER SDP
+          const queued =
+            mesh.pendingCandidates.current.get(from) ?? []
+          for (const c of queued) {
+            try {
+              await pc.addIceCandidate(c)
+            } catch { }
+          }
+          mesh.pendingCandidates.current.delete(from)
+          return
         }
 
-        /* ----- ICE (UNIFIED + SAFE) ----- */
-        const candidates: RTCIceCandidateInit[] = []
+        /* ---------- ICE ---------- */
+        if (!pc) return
+
+        const candidates = []
         if (signal?.candidate) candidates.push(signal.candidate)
         if (signal?.candidates)
           candidates.push(...signal.candidates)
-
-        if (!candidates.length) return
 
         if (!pc.remoteDescription) {
           const q =
@@ -187,8 +197,9 @@ export function Room({ roomId, userId, username }: RoomProps) {
         }
       },
     },
-    [event, mesh, roomId, userId],
+    [event, mesh],
   )
+
 
   /* ---------------- CONTROLS ---------------- */
 
