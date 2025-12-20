@@ -5,9 +5,7 @@ const BASE_URL =
 
 export function useWebRTCMesh(roomId: string, userId: string) {
   const peers = useRef<Map<string, RTCPeerConnection>>(new Map())
-  const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(
-    new Map(),
-  )
+  const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(new Map())
 
   const [localStream, setLocalStream] =
     useState<MediaStream | null>(null)
@@ -19,15 +17,13 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     console.log('[MEDIA] requesting camera')
     navigator.mediaDevices
       .getUserMedia({ video: true, audio: true })
-      .then(stream => {
-        console.log('[MEDIA] acquired')
-        setLocalStream(stream)
-      })
+      .then(setLocalStream)
   }, [])
 
   const createPeer = (peerId: string) => {
-    if (peers.current.has(peerId))
-      return peers.current.get(peerId)!
+    const existing = peers.current.get(peerId)
+    if (existing && existing.connectionState !== 'closed')
+      return existing
 
     console.log('[PC] create', peerId)
 
@@ -35,8 +31,8 @@ export function useWebRTCMesh(roomId: string, userId: string) {
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
     })
 
-    localStream!.getTracks().forEach(t =>
-      pc.addTrack(t, localStream!),
+    localStream?.getTracks().forEach(t =>
+      pc.addTrack(t, localStream),
     )
 
     pc.ontrack = e => {
@@ -64,14 +60,6 @@ export function useWebRTCMesh(roomId: string, userId: string) {
       })
     }
 
-    pc.onconnectionstatechange = () => {
-      console.log(
-        '[PC STATE]',
-        peerId,
-        pc.connectionState,
-      )
-    }
-
     peers.current.set(peerId, pc)
     return pc
   }
@@ -81,26 +69,17 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     peers.current.get(peerId)?.close()
     peers.current.delete(peerId)
     pendingCandidates.current.delete(peerId)
-    setRemoteStreams(prev =>
-      prev.filter(p => p.userId !== peerId),
-    )
+    setRemoteStreams(p => p.filter(s => s.userId !== peerId))
   }
 
-  const toggleAudio = (enabled: boolean) => {
-    localStream?.getAudioTracks().forEach(t => {
-      t.enabled = enabled
-    })
-  }
+  const toggleAudio = (enabled: boolean) =>
+    localStream?.getAudioTracks().forEach(t => (t.enabled = enabled))
 
-  const toggleVideo = (enabled: boolean) => {
-    localStream?.getVideoTracks().forEach(t => {
-      t.enabled = enabled
-    })
-  }
+  const toggleVideo = (enabled: boolean) =>
+    localStream?.getVideoTracks().forEach(t => (t.enabled = enabled))
 
-  const stopAllTracks = () => {
+  const stopAllTracks = () =>
     localStream?.getTracks().forEach(t => t.stop())
-  }
 
   return {
     localStream,

@@ -33,23 +33,8 @@ export function Room({ roomId, userId, username }: RoomProps) {
 
   const mesh = useWebRTCMesh(roomId, userId)
 
-  /* -------------------------------------------------- */
-  /* GLOBAL STREAM LOGGER                  */
-  /* -------------------------------------------------- */
-  useStreamEventHandler(
-    {
-      event,
-      type: '*',
-      listener: e => {
-        console.log('[STREAM EVENT]', e.type, e.data)
-      },
-    },
-    [event],
-  )
+  /* ---------------- JOIN / LEAVE ---------------- */
 
-  /* -------------------------------------------------- */
-  /* JOIN / LEAVE                                       */
-  /* -------------------------------------------------- */
   useStreamReadyEffect(event, () => {
     console.log('[ROOM] joining')
 
@@ -77,9 +62,8 @@ export function Room({ roomId, userId, username }: RoomProps) {
     }
   }, [roomId, userId, username])
 
-  /* -------------------------------------------------- */
-  /* OFFER CREATION (TIE BREAKER)                        */
-  /* -------------------------------------------------- */
+  /* ---------------- OFFER CREATION ---------------- */
+
   useEffect(() => {
     if (!mesh.localStream) return
 
@@ -91,8 +75,10 @@ export function Room({ roomId, userId, username }: RoomProps) {
       if (!isOfferer) continue
 
         ; (async () => {
-          console.log('[OFFER] creating for', m.id)
           const pc = mesh.createPeer(m.id)
+
+          // 🔥 reset ICE generation
+          mesh.pendingCandidates.current.delete(m.id)
 
           const offer = await pc.createOffer()
           await pc.setLocalDescription(offer)
@@ -107,66 +93,61 @@ export function Room({ roomId, userId, username }: RoomProps) {
               signal: { sdp: offer },
             }),
           })
-
-          console.log('[OFFER] sent to', m.id)
         })()
     }
   }, [members, mesh, roomId, userId])
 
-  /* -------------------------------------------------- */
-  /* LOCAL VIDEO                                        */
-  /* -------------------------------------------------- */
+  /* ---------------- LOCAL VIDEO ---------------- */
+
   useEffect(() => {
     if (mesh.localStream && localVideoRef.current) {
       localVideoRef.current.srcObject = mesh.localStream
     }
   }, [mesh.localStream])
 
-  /* -------------------------------------------------- */
-  /* PEER LEFT                                          */
-  /* -------------------------------------------------- */
+  /* ---------------- PEER LEFT ---------------- */
+
   useStreamEventHandler(
     {
       event,
       type: 'peer-left',
       listener: ({ userId: peerId }) => {
-        console.log('[PEER LEFT]', peerId)
         mesh.removePeer(peerId)
       },
     },
     [event, mesh],
   )
 
-  /* -------------------------------------------------- */
-  /* SIGNAL HANDLING                                    */
-  /* -------------------------------------------------- */
+  /* ---------------- SIGNAL HANDLING (FIXED) ---------------- */
+
   useStreamEventHandler(
     {
       event,
       type: 'signal',
       listener: async ({ from, signal }) => {
-        console.log('[SIGNAL RECEIVED]', from, signal)
+        const pc = mesh.peers.current.get(from)
+        if (!pc) return
 
-        let pc = mesh.peers.current.get(from)
-        if (!pc) {
-          console.log('[PC] creating for', from)
-          pc = mesh.createPeer(from)
-        }
-
-        // SDP
+        /* ----- SDP ----- */
         if (signal?.sdp) {
-          console.log('[SDP]', signal.sdp.type, 'from', from)
-          await pc.setRemoteDescription(signal.sdp)
+          const desc = signal.sdp
 
-          const queued = mesh.pendingCandidates.current.get(from)
-          if (queued) {
-            console.log('[ICE] flushing', queued.length)
-            for (const c of queued) await pc.addIceCandidate(c)
-            mesh.pendingCandidates.current.delete(from)
-          }
+          if (
+            desc.type === 'answer' &&
+            pc.signalingState !== 'have-local-offer'
+          ) return
 
-          if (signal.sdp.type === 'offer') {
-            console.log('[ANSWER] creating for', from)
+          if (
+            desc.type === 'offer' &&
+            pc.signalingState !== 'stable'
+          ) return
+
+          // 🔥 new SDP = new ICE generation
+          mesh.pendingCandidates.current.delete(from)
+
+          await pc.setRemoteDescription(desc)
+
+          if (desc.type === 'offer') {
             const answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
 
@@ -180,51 +161,36 @@ export function Room({ roomId, userId, username }: RoomProps) {
                 signal: { sdp: answer },
               }),
             })
-
-            console.log('[ANSWER] sent to', from)
           }
         }
 
-        // SINGLE ICE
-        if (signal?.candidate) {
-          console.log('[ICE RECEIVED]', from)
-          if (pc.remoteDescription) {
-            await pc.addIceCandidate(signal.candidate)
-            console.log('[ICE ADDED]')
-          } else {
-            const q =
-              mesh.pendingCandidates.current.get(from) ?? []
-            q.push(signal.candidate)
-            mesh.pendingCandidates.current.set(from, q)
-            console.log('[ICE QUEUED]')
-          }
-        }
+        /* ----- ICE (UNIFIED + SAFE) ----- */
+        const candidates: RTCIceCandidateInit[] = []
+        if (signal?.candidate) candidates.push(signal.candidate)
+        if (signal?.candidates)
+          candidates.push(...signal.candidates)
 
-        // BATCHED ICE
-        if (signal?.candidates) {
-          console.log('[ICE BATCH]', signal.candidates.length)
+        if (!candidates.length) return
+
+        if (!pc.remoteDescription) {
           const q =
             mesh.pendingCandidates.current.get(from) ?? []
-          q.push(...signal.candidates)
+          q.push(...candidates)
           mesh.pendingCandidates.current.set(from, q)
+          return
+        }
 
-          if (pc.remoteDescription) {
-            for (const c of q) await pc.addIceCandidate(c)
-            mesh.pendingCandidates.current.delete(from)
-            console.log('[ICE BATCH FLUSHED]')
-          }
+        for (const c of candidates) {
+          try {
+            await pc.addIceCandidate(c)
+          } catch { }
         }
       },
     },
     [event, mesh, roomId, userId],
   )
 
-  const count = mesh.remoteStreams.length + 1
-  const cols =
-    count <= 1 ? 1 :
-      count <= 4 ? 2 :
-        count <= 9 ? 3 :
-          4
+  /* ---------------- CONTROLS ---------------- */
 
   const toggleMic = () => {
     const next = !micOn
@@ -239,72 +205,54 @@ export function Room({ roomId, userId, username }: RoomProps) {
   }
 
   const leaveRoom = () => {
-    console.log('[ROOM] leaving manually')
-
     mesh.stopAllTracks()
-
     fetch(`${BASE_URL}/room/leave`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roomId, userId }),
     })
-
     window.location.reload()
   }
 
-  /* -------------------------------------------------- */
-  /* UI                                                 */
-  /* -------------------------------------------------- */
+  /* ---------------- UI ---------------- */
+
   return (
     <div className="room">
-      <p>{roomId}</p>
-      <div className="stage">
-        <div className={`video-grid cols-${cols}`}>
-          {mesh.remoteStreams.map(r => {
-            const member = members.find(m => m.id === r.userId)
+      <div className="video-grid">
+        {mesh.remoteStreams.map(r => {
+          const member = members.find(m => m.id === r.userId)
+          if (member?.username === username) return null
 
-            if(member?.username === username) return
-
-            return (
-              <div key={r.userId} className="video-tile">
-                <video
-                  autoPlay
-                  playsInline
-                  ref={el => {
-                    if (el) el.srcObject = r.stream
-                  }}
-                />
-
-                <div className="name-overlay">
-                  {member?.username ?? 'Unknown'}
-                </div>
+          return (
+            <div key={r.userId} className="video-tile">
+              <video
+                autoPlay
+                playsInline
+                ref={el => { if (el) el.srcObject = r.stream }}
+              />
+              <div className="name-overlay">
+                {member?.username ?? 'Unknown'}
               </div>
-            )
-          })}
-        </div>
+            </div>
+          )
+        })}
       </div>
 
       <div className="controls">
         <button onClick={toggleMic}>
           {micOn ? 'Mute' : 'Unmute'}
         </button>
-
         <button onClick={toggleCam}>
           {camOn ? 'Camera Off' : 'Camera On'}
         </button>
-
-        <button className="leave" onClick={leaveRoom}>
-          Leave
-        </button>
+        <button onClick={leaveRoom}>Leave</button>
       </div>
 
-      {/* Local floating */}
       <div className="local-wrapper">
         <video
           ref={localVideoRef}
           autoPlay
           playsInline
-          muted
           className="local-video"
         />
         <div className="name-overlay">{username}</div>
