@@ -1,13 +1,110 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>app</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/icon.ico" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motia meeting</title>
+  <style>
+    .app-footer {
+      background: #020617;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 24px 16px;
+      color: #cbd5f5;
+      position: relative;
+      z-index: 5;
+    }
+
+    .footer-container {
+      max-width: 1100px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .footer-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .footer-links {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .footer-links a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 14px;
+      transition: color 0.2s ease;
+    }
+
+    .footer-links a:hover {
+      color: #ffffff;
+    }
+
+    .footer-copy {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .footer-links a:hover {
+      text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+    }
+
+    @media (max-width: 600px) {
+      .footer-links {
+        gap: 10px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <footer class="app-footer">
+    <div class="footer-container">
+      <h3 class="footer-title">Motia meeting</h3>
+
+      <ul class="footer-links">
+        <li>
+          <a href="https://www.linkedin.com/in/shubham-oulkar" target="_blank" rel="noopener">
+            LinkedIn
+          </a>
+        </li>
+        <li>
+          <a href="https://www.frontendmentor.io/profile/ShubhamOulkar" target="_blank" rel="noopener">
+            Frontend Mentor
+          </a>
+        </li>
+        <li>
+          <a href="https://x.com/shubhuoulkar" target="_blank" rel="noopener">
+            X
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/ShubhamOulkar/motia-meeting" target="_blank" rel="noopener">
+            GitHub – motia-meeting
+          </a>
+        </li>
+      </ul>
+
+      <p class="footer-copy">
+        © 2025 Shubham Oulkar. All rights reserved.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
