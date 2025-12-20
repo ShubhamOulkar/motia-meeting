@@ -3,16 +3,16 @@
     "id": "signaling",
     "config": {
       "steps\\signaling\\webrtc-signal.step.ts": {
-        "x": -34,
-        "y": 122
+        "x": -3,
+        "y": 107
       },
       "steps\\signaling\\leave-room.step.ts": {
-        "x": 277,
-        "y": 117
+        "x": 320,
+        "y": 98
       },
       "steps\\signaling\\join-room.step.ts": {
-        "x": -333,
-        "y": 118
+        "x": -289,
+        "y": 105
       }
     }
   }
