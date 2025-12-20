@@ -5,38 +5,42 @@ const BASE_URL =
 
 export function useWebRTCMesh(roomId: string, userId: string) {
   const peers = useRef<Map<string, RTCPeerConnection>>(new Map())
-  const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(new Map())
+  const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(
+    new Map(),
+  )
 
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
-  const [remoteStreams, setRemoteStreams] = useState<{ userId: string; stream: MediaStream }[]>([])
+  const [localStream, setLocalStream] =
+    useState<MediaStream | null>(null)
+  const [remoteStreams, setRemoteStreams] = useState<
+    { userId: string; stream: MediaStream }[]
+  >([])
 
   useEffect(() => {
+    console.log('[MEDIA] requesting camera')
     navigator.mediaDevices
       .getUserMedia({ video: true, audio: true })
-      .then(setLocalStream)
-      .catch(err => console.error('Failed to get local media', err))
-
-    return () => {
-      peers.current.forEach(pc => pc.close())
-      peers.current.clear()
-      pendingCandidates.current.clear()
-    }
+      .then(stream => {
+        console.log('[MEDIA] acquired')
+        setLocalStream(stream)
+      })
   }, [])
 
   const createPeer = (peerId: string) => {
-    if (peers.current.has(peerId)) return peers.current.get(peerId)!
+    if (peers.current.has(peerId))
+      return peers.current.get(peerId)!
 
-    if (!localStream) throw new Error('Local stream not ready')
+    console.log('[PC] create', peerId)
 
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
     })
 
-    // Add local tracks
-    localStream.getTracks().forEach(track => pc.addTrack(track, localStream))
+    localStream!.getTracks().forEach(t =>
+      pc.addTrack(t, localStream!),
+    )
 
-    // Remote track handling
     pc.ontrack = e => {
+      console.log('[TRACK]', peerId)
       setRemoteStreams(prev =>
         prev.some(p => p.userId === peerId)
           ? prev
@@ -44,40 +48,28 @@ export function useWebRTCMesh(roomId: string, userId: string) {
       )
     }
 
-    // ICE candidate batching
-    const iceQueue: RTCIceCandidateInit[] = []
-    let iceTimeout: number | null = null
-
     pc.onicecandidate = e => {
       if (!e.candidate) return
-      iceQueue.push(e.candidate)
+      console.log('[ICE → SEND]', peerId)
 
-      if (iceTimeout) return
-      iceTimeout = setTimeout(async () => {
-        try {
-          await fetch(`${BASE_URL}/room/signal`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              roomId,
-              from: userId,
-              to: peerId,
-              signal: { candidates: iceQueue.splice(0) },
-            }),
-          })
-        } catch (err) {
-          console.error('Failed to send ICE candidates', err)
-        } finally {
-          iceTimeout = null
-        }
-      }, 50)
+      fetch(`${BASE_URL}/room/signal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomId,
+          from: userId,
+          to: peerId,
+          signal: { candidate: e.candidate },
+        }),
+      })
     }
 
     pc.onconnectionstatechange = () => {
-      console.log(`Peer ${peerId} connection state:`, pc.connectionState)
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        removePeer(peerId)
-      }
+      console.log(
+        '[PC STATE]',
+        peerId,
+        pc.connectionState,
+      )
     }
 
     peers.current.set(peerId, pc)
@@ -85,10 +77,13 @@ export function useWebRTCMesh(roomId: string, userId: string) {
   }
 
   const removePeer = (peerId: string) => {
+    console.log('[PC] remove', peerId)
     peers.current.get(peerId)?.close()
     peers.current.delete(peerId)
     pendingCandidates.current.delete(peerId)
-    setRemoteStreams(prev => prev.filter(p => p.userId !== peerId))
+    setRemoteStreams(prev =>
+      prev.filter(p => p.userId !== peerId),
+    )
   }
 
   return {

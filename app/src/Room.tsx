@@ -1,4 +1,7 @@
-import { useStreamGroup, useStreamEventHandler } from '@motiadev/stream-client-react'
+import {
+  useStreamGroup,
+  useStreamEventHandler,
+} from '@motiadev/stream-client-react'
 import { useEffect, useRef } from 'react'
 import { useWebRTCMesh } from './useWebRTCMesh'
 import { useStreamReadyEffect } from './useStreamReadyEffect'
@@ -27,15 +30,34 @@ export function Room({ roomId, userId, username }: RoomProps) {
 
   const mesh = useWebRTCMesh(roomId, userId)
 
-  /* Join / Leave */
+  /* -------------------------------------------------- */
+  /* GLOBAL STREAM LOGGER (CRITICAL)                     */
+  /* -------------------------------------------------- */
+  useStreamEventHandler(
+    {
+      event,
+      type: '*',
+      listener: e => {
+        console.log('[STREAM EVENT]', e.type, e.data)
+      },
+    },
+    [event],
+  )
+
+  /* -------------------------------------------------- */
+  /* JOIN / LEAVE                                       */
+  /* -------------------------------------------------- */
   useStreamReadyEffect(event, () => {
+    console.log('[ROOM] joining')
+
     fetch(`${BASE_URL}/room/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roomId, userId, username }),
-    }).catch(err => console.error('Failed to join room', err))
+    })
 
     const leave = () => {
+      console.log('[ROOM] leaving')
       navigator.sendBeacon(
         `${BASE_URL}/room/leave`,
         JSON.stringify({ roomId, userId }),
@@ -52,118 +74,155 @@ export function Room({ roomId, userId, username }: RoomProps) {
     }
   }, [roomId, userId, username])
 
-  /* Offer creation (tie-breaker) */
+  /* -------------------------------------------------- */
+  /* OFFER CREATION (TIE BREAKER)                        */
+  /* -------------------------------------------------- */
   useEffect(() => {
     if (!mesh.localStream) return
 
     for (const m of members) {
-      if (m.id === userId || mesh.peers.current.has(m.id)) continue
+      if (m.id === userId) continue
+      if (mesh.peers.current.has(m.id)) continue
 
       const isOfferer = userId.localeCompare(m.id) < 0
       if (!isOfferer) continue
 
       ;(async () => {
+        console.log('[OFFER] creating for', m.id)
         const pc = mesh.createPeer(m.id)
-        try {
-          const offer = await pc.createOffer()
-          await pc.setLocalDescription(offer)
-          await fetch(`${BASE_URL}/room/signal`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ roomId, from: userId, to: m.id, signal: { sdp: offer } }),
-          })
-        } catch (err) {
-          console.error('Failed to create/send offer', err)
-        }
+
+        const offer = await pc.createOffer()
+        await pc.setLocalDescription(offer)
+
+        await fetch(`${BASE_URL}/room/signal`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            roomId,
+            from: userId,
+            to: m.id,
+            signal: { sdp: offer },
+          }),
+        })
+
+        console.log('[OFFER] sent to', m.id)
       })()
     }
   }, [members, mesh, roomId, userId])
 
-  /* Attach local stream */
+  /* -------------------------------------------------- */
+  /* LOCAL VIDEO                                        */
+  /* -------------------------------------------------- */
   useEffect(() => {
     if (mesh.localStream && localVideoRef.current) {
       localVideoRef.current.srcObject = mesh.localStream
     }
   }, [mesh.localStream])
 
-  /* Peer left cleanup */
+  /* -------------------------------------------------- */
+  /* PEER LEFT                                          */
+  /* -------------------------------------------------- */
   useStreamEventHandler(
-    { event, type: 'peer-left', listener: ({ userId: peerId }) => mesh.removePeer(peerId) },
+    {
+      event,
+      type: 'peer-left',
+      listener: ({ userId: peerId }) => {
+        console.log('[PEER LEFT]', peerId)
+        mesh.removePeer(peerId)
+      },
+    },
     [event, mesh],
   )
 
-  /* WebRTC signaling (type-safe) */
+  /* -------------------------------------------------- */
+  /* SIGNAL HANDLING                                    */
+  /* -------------------------------------------------- */
   useStreamEventHandler(
     {
       event,
       type: 'signal',
-      listener: async ({ from, signal: rawSignal }) => {
+      listener: async ({ from, signal }) => {
+        console.log('[SIGNAL RECEIVED]', from, signal)
+
         let pc = mesh.peers.current.get(from)
-        if (!pc) pc = mesh.createPeer(from)
+        if (!pc) {
+          console.log('[PC] creating for', from)
+          pc = mesh.createPeer(from)
+        }
 
-        type WebRTCSignal =
-          | { sdp: RTCSessionDescriptionInit }
-          | { candidate: RTCIceCandidateInit }
-          | { candidates: RTCIceCandidateInit[] }
+        // SDP
+        if (signal?.sdp) {
+          console.log('[SDP]', signal.sdp.type, 'from', from)
+          await pc.setRemoteDescription(signal.sdp)
 
-        const signal: WebRTCSignal | null =
-          typeof rawSignal === 'object' && rawSignal !== null ? (rawSignal as WebRTCSignal) : null
-
-        if (!signal) return console.warn('Invalid signal from', from)
-
-        try {
-          // SDP
-          if ('sdp' in signal) {
-            await pc.setRemoteDescription(signal.sdp)
-            const queued = mesh.pendingCandidates.current.get(from)
-            if (queued) for (const c of queued) await pc.addIceCandidate(c)
+          const queued = mesh.pendingCandidates.current.get(from)
+          if (queued) {
+            console.log('[ICE] flushing', queued.length)
+            for (const c of queued) await pc.addIceCandidate(c)
             mesh.pendingCandidates.current.delete(from)
-
-            if (signal.sdp.type === 'offer') {
-              const answer = await pc.createAnswer()
-              await pc.setLocalDescription(answer)
-              await fetch(`${BASE_URL}/room/signal`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ roomId, from: userId, to: from, signal: { sdp: answer } }),
-              })
-            }
           }
 
-          // Single ICE candidate
-          if ('candidate' in signal) {
-            if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate)
-            else {
-              const q = mesh.pendingCandidates.current.get(from) ?? []
-              q.push(signal.candidate)
-              mesh.pendingCandidates.current.set(from, q)
-            }
-          }
+          if (signal.sdp.type === 'offer') {
+            console.log('[ANSWER] creating for', from)
+            const answer = await pc.createAnswer()
+            await pc.setLocalDescription(answer)
 
-          // Batched ICE candidates
-          if ('candidates' in signal && Array.isArray(signal.candidates)) {
-            const q = mesh.pendingCandidates.current.get(from) ?? []
-            for (const c of signal.candidates) q.push(c)
+            await fetch(`${BASE_URL}/room/signal`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                roomId,
+                from: userId,
+                to: from,
+                signal: { sdp: answer },
+              }),
+            })
+
+            console.log('[ANSWER] sent to', from)
+          }
+        }
+
+        // SINGLE ICE
+        if (signal?.candidate) {
+          console.log('[ICE RECEIVED]', from)
+          if (pc.remoteDescription) {
+            await pc.addIceCandidate(signal.candidate)
+            console.log('[ICE ADDED]')
+          } else {
+            const q =
+              mesh.pendingCandidates.current.get(from) ?? []
+            q.push(signal.candidate)
             mesh.pendingCandidates.current.set(from, q)
-            if (pc.remoteDescription) {
-              const queued = mesh.pendingCandidates.current.get(from)
-              if (queued) {
-                for (const c of queued) await pc.addIceCandidate(c)
-                mesh.pendingCandidates.current.delete(from)
-              }
-            }
+            console.log('[ICE QUEUED]')
           }
-        } catch (err) {
-          console.error('Error handling signal from', from, err)
+        }
+
+        // BATCHED ICE
+        if (signal?.candidates) {
+          console.log('[ICE BATCH]', signal.candidates.length)
+          const q =
+            mesh.pendingCandidates.current.get(from) ?? []
+          q.push(...signal.candidates)
+          mesh.pendingCandidates.current.set(from, q)
+
+          if (pc.remoteDescription) {
+            for (const c of q) await pc.addIceCandidate(c)
+            mesh.pendingCandidates.current.delete(from)
+            console.log('[ICE BATCH FLUSHED]')
+          }
         }
       },
     },
     [event, mesh, roomId, userId],
   )
 
+  /* -------------------------------------------------- */
+  /* UI                                                 */
+  /* -------------------------------------------------- */
   return (
     <>
       <video ref={localVideoRef} autoPlay muted playsInline />
+
       {mesh.remoteStreams.map(r => (
         <video
           key={r.userId}

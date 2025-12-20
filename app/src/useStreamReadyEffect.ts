@@ -1,22 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-type Effect = () => void | (() => void)
-
-/**
- * Runs an effect exactly once AFTER a Motia stream is ready.
- */
 export function useStreamReadyEffect(
   event: unknown | null,
-  effect: Effect,
+  effect: () => void | (() => void),
   deps: unknown[] = [],
 ) {
-  const ranRef = useRef(false)
+  const ran = useRef(false)
 
   useEffect(() => {
-    if (!event) return
-    if (ranRef.current) return
-
-    ranRef.current = true
+    if (!event || ran.current) return
+    ran.current = true
     return effect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event, ...deps])
