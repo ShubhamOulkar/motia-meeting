@@ -12,7 +12,7 @@ interface RoomProps {
 }
 
 interface RoomMember {
-  id: string // required by Motia
+  id: string
   username: string
 }
 
@@ -29,9 +29,8 @@ export function Room({ roomId, userId, username }: RoomProps) {
 
   const mesh = useWebRTCMesh(roomId, userId)
 
-  /**
-   * Join / Leave room
-   */
+  /* -------------------------------- Join / Leave -------------------------------- */
+
   useEffect(() => {
     fetch(`${BASE_URL}/room/join`, {
       method: 'POST',
@@ -39,35 +38,39 @@ export function Room({ roomId, userId, username }: RoomProps) {
       body: JSON.stringify({ roomId, userId, username }),
     })
 
-    const leaveRoom = () => {
+    const leave = () => {
       navigator.sendBeacon(
         `${BASE_URL}/room/leave`,
         JSON.stringify({ roomId, userId }),
       )
     }
 
-    window.addEventListener('beforeunload', leaveRoom)
-    window.addEventListener('pagehide', leaveRoom)
+    window.addEventListener('beforeunload', leave)
+    window.addEventListener('pagehide', leave)
 
     return () => {
-      leaveRoom()
-      window.removeEventListener('beforeunload', leaveRoom)
-      window.removeEventListener('pagehide', leaveRoom)
+      leave()
+      window.removeEventListener('beforeunload', leave)
+      window.removeEventListener('pagehide', leave)
     }
   }, [roomId, userId, username])
 
+  /* ------------------------- Offer creation (one side only) ------------------------- */
 
-  /**
-   * Create offers to existing peers (joining peer only)
-   */
   useEffect(() => {
     if (!mesh.localStream) return
+
     for (const m of members) {
       if (m.id === userId) continue
-      if (mesh.peers.current.has(m.id)) continue;
+      if (mesh.peers.current.has(m.id)) continue
 
-      (async () => {
+      // Prevent offer collision
+      const isOfferer = userId > m.id
+      if (!isOfferer) continue
+
+      ;(async () => {
         const pc = mesh.createPeer(m.id)
+
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
 
@@ -85,32 +88,16 @@ export function Room({ roomId, userId, username }: RoomProps) {
     }
   }, [members, mesh, roomId, userId])
 
-  /**
-   * Attach local stream
-   */
+  /* ------------------------------ Attach local stream ------------------------------ */
+
   useEffect(() => {
     if (mesh.localStream && localVideoRef.current) {
       localVideoRef.current.srcObject = mesh.localStream
     }
   }, [mesh.localStream])
 
-  /**
-   * peer-joined (no-op)
-   */
-  useStreamEventHandler(
-    {
-      event,
-      type: 'peer-joined',
-      listener: ({ userId: peerId }) => {
-        if (peerId === userId) return
-      },
-    },
-    [event, userId],
-  )
+  /* ------------------------------ Peer left cleanup ------------------------------ */
 
-  /**
-   * peer-left
-   */
   useStreamEventHandler(
     {
       event,
@@ -122,9 +109,8 @@ export function Room({ roomId, userId, username }: RoomProps) {
     [event, mesh],
   )
 
-  /**
-   * WebRTC signaling
-   */
+  /* ------------------------------- WebRTC signaling ------------------------------- */
+
   useStreamEventHandler(
     {
       event,
@@ -135,15 +121,21 @@ export function Room({ roomId, userId, username }: RoomProps) {
         let pc = mesh.peers.current.get(from)
         if (!pc) pc = mesh.createPeer(from)
 
+        // SDP
         if (signal.sdp) {
           await pc.setRemoteDescription(signal.sdp)
 
-          if (signal.sdp.type === 'offer') {
-            if (!mesh.localStream) {
-              console.warn('Local stream not ready, delaying answer')
-              return
+          // Flush queued ICE
+          const queued = mesh.pendingCandidates.current.get(from)
+          if (queued) {
+            for (const c of queued) {
+              await pc.addIceCandidate(c)
             }
+            mesh.pendingCandidates.current.delete(from)
+          }
 
+          // Answer
+          if (signal.sdp.type === 'offer') {
             const answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
 
@@ -160,17 +152,24 @@ export function Room({ roomId, userId, username }: RoomProps) {
           }
         }
 
+        // ICE
         if (signal.candidate) {
-          await pc.addIceCandidate(signal.candidate)
+          if (pc.remoteDescription) {
+            await pc.addIceCandidate(signal.candidate)
+          } else {
+            const q =
+              mesh.pendingCandidates.current.get(from) ?? []
+            q.push(signal.candidate)
+            mesh.pendingCandidates.current.set(from, q)
+          }
         }
       },
     },
     [event, mesh, roomId, userId],
   )
 
-  /**
-   * UI
-   */
+  /* ----------------------------------- UI ----------------------------------- */
+
   return (
     <>
       <video ref={localVideoRef} autoPlay muted playsInline />

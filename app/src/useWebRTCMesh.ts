@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
+const BASE_URL =
+  'https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud'
+
 export function useWebRTCMesh(roomId: string, userId: string) {
   const peers = useRef<Map<string, RTCPeerConnection>>(new Map())
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
+  const pendingCandidates = useRef<
+    Map<string, RTCIceCandidateInit[]>
+  >(new Map())
+
+  const [localStream, setLocalStream] =
+    useState<MediaStream | null>(null)
+
   const [remoteStreams, setRemoteStreams] = useState<
     { userId: string; stream: MediaStream }[]
   >([])
@@ -15,10 +24,15 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     return () => {
       peers.current.forEach(pc => pc.close())
       peers.current.clear()
+      pendingCandidates.current.clear()
     }
   }, [])
 
   const createPeer = (peerId: string) => {
+    if (peers.current.has(peerId)) {
+      return peers.current.get(peerId)!
+    }
+
     if (!localStream) throw new Error('Local stream not ready')
 
     const pc = new RTCPeerConnection({
@@ -38,18 +52,18 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     }
 
     pc.onicecandidate = e => {
-      if (e.candidate) {
-        fetch('https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId,
-            from: userId,
-            to: peerId,
-            signal: { candidate: e.candidate },
-          }),
-        })
-      }
+      if (!e.candidate) return
+
+      fetch(`${BASE_URL}/room/signal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomId,
+          from: userId,
+          to: peerId,
+          signal: { candidate: e.candidate },
+        }),
+      })
     }
 
     peers.current.set(peerId, pc)
@@ -59,13 +73,17 @@ export function useWebRTCMesh(roomId: string, userId: string) {
   const removePeer = (peerId: string) => {
     peers.current.get(peerId)?.close()
     peers.current.delete(peerId)
-    setRemoteStreams(prev => prev.filter(p => p.userId !== peerId))
+    pendingCandidates.current.delete(peerId)
+    setRemoteStreams(prev =>
+      prev.filter(p => p.userId !== peerId),
+    )
   }
 
   return {
     localStream,
     remoteStreams,
     peers,
+    pendingCandidates,
     createPeer,
     removePeer,
   }
