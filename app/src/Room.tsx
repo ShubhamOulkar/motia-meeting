@@ -17,7 +17,7 @@ interface RoomMember {
 }
 
 const BASE_URL =
-  'https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud'
+  'https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud'
 
 export function Room({ roomId, userId, username }: RoomProps) {
   const localVideoRef = useRef<HTMLVideoElement>(null)
@@ -39,14 +39,23 @@ export function Room({ roomId, userId, username }: RoomProps) {
       body: JSON.stringify({ roomId, userId, username }),
     })
 
+    const leaveRoom = () => {
+      navigator.sendBeacon(
+        `${BASE_URL}/room/leave`,
+        JSON.stringify({ roomId, userId }),
+      )
+    }
+
+    window.addEventListener('beforeunload', leaveRoom)
+    window.addEventListener('pagehide', leaveRoom)
+
     return () => {
-      fetch(`${BASE_URL}/room/leave`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, userId }),
-      })
+      leaveRoom()
+      window.removeEventListener('beforeunload', leaveRoom)
+      window.removeEventListener('pagehide', leaveRoom)
     }
   }, [roomId, userId, username])
+
 
   /**
    * Create offers to existing peers (joining peer only)

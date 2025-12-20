@@ -39,7 +39,7 @@ export function useWebRTCMesh(roomId: string, userId: string) {
 
     pc.onicecandidate = e => {
       if (e.candidate) {
-        fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
+        fetch('https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
