@@ -2,7 +2,7 @@ import {
   useStreamGroup,
   useStreamEventHandler,
 } from '@motiadev/stream-client-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useWebRTCMesh } from './useWebRTCMesh'
 import { useStreamReadyEffect } from './useStreamReadyEffect'
 
@@ -21,6 +21,9 @@ const BASE_URL =
   'https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud'
 
 export function Room({ roomId, userId, username }: RoomProps) {
+  const [micOn, setMicOn] = useState(true)
+  const [camOn, setCamOn] = useState(true)
+
   const localVideoRef = useRef<HTMLVideoElement>(null)
 
   const { data: members, event } = useStreamGroup<RoomMember>({
@@ -216,33 +219,93 @@ export function Room({ roomId, userId, username }: RoomProps) {
     [event, mesh, roomId, userId],
   )
 
+  const count = mesh.remoteStreams.length + 1
+  const cols =
+    count <= 1 ? 1 :
+      count <= 4 ? 2 :
+        count <= 9 ? 3 :
+          4
+
+  const toggleMic = () => {
+    const next = !micOn
+    setMicOn(next)
+    mesh.toggleAudio(next)
+  }
+
+  const toggleCam = () => {
+    const next = !camOn
+    setCamOn(next)
+    mesh.toggleVideo(next)
+  }
+
+  const leaveRoom = () => {
+    console.log('[ROOM] leaving manually')
+
+    mesh.stopAllTracks()
+
+    fetch(`${BASE_URL}/room/leave`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, userId }),
+    })
+
+    window.location.reload()
+  }
+
   /* -------------------------------------------------- */
   /* UI                                                 */
   /* -------------------------------------------------- */
   return (
     <div className="room">
-      {/* Remote videos */}
-      <div className="video-grid">
-        {mesh.remoteStreams.map(r => (
-          <video
-            key={r.userId}
-            autoPlay
-            playsInline
-            ref={el => {
-              if (el) el.srcObject = r.stream
-            }}
-          />
-        ))}
+      <div className="stage">
+        <div className={`video-grid cols-${cols}`}>
+          {mesh.remoteStreams.map(r => {
+            const member = members.find(m => m.id === r.userId)
+
+            return (
+              <div key={r.userId} className="video-tile">
+                <video
+                  autoPlay
+                  playsInline
+                  ref={el => {
+                    if (el) el.srcObject = r.stream
+                  }}
+                />
+
+                <div className="name-overlay">
+                  {member?.username ?? 'Unknown'}
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
 
-      {/* Local video (floating) */}
-      <video
-        ref={localVideoRef}
-        autoPlay
-        playsInline
-        muted
-        className="local-video"
-      />
+      <div className="controls">
+        <button onClick={toggleMic}>
+          {micOn ? 'Mute' : 'Unmute'}
+        </button>
+
+        <button onClick={toggleCam}>
+          {camOn ? 'Camera Off' : 'Camera On'}
+        </button>
+
+        <button className="leave" onClick={leaveRoom}>
+          Leave
+        </button>
+      </div>
+
+      {/* Local floating */}
+      <div className="local-wrapper">
+        <video
+          ref={localVideoRef}
+          autoPlay
+          playsInline
+          muted
+          className="local-video"
+        />
+        <div className="name-overlay">{username}</div>
+      </div>
     </div>
   )
 }

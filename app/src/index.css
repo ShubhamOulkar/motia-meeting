@@ -59,40 +59,131 @@ body {
 
 /* -------- Room -------- */
 .room {
-  position: relative;
   width: 100vw;
   height: 100vh;
-  background: black;
-  overflow: hidden;
+  background: radial-gradient(
+    circle at top,
+    #151923,
+    #0f1115 70%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Centered stage */
+.stage {
+  width: min(1200px, 92vw);
+  height: min(700px, 80vh);
+  padding: 16px;
+  background: #0b0e14;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
 }
 
 /* Remote videos grid */
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px;
-  padding: 8px;
+  gap: 12px;
   width: 100%;
   height: 100%;
 }
 
-.video-grid video {
+/* Grid sizes based on participant count */
+.video-grid.cols-1 { grid-template-columns: repeat(1, 1fr); }
+.video-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.video-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.video-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+
+.video-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: black;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.video-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+
+.video-tile video {
   width: 100%;
   height: 100%;
   object-fit: cover;
   border-radius: 8px;
-  background: #000;
+  background: black;
 }
 
-/* Local floating video */
-.local-video {
+/* Name overlay */
+.name-overlay {
   position: absolute;
-  bottom: 16px;
-  right: 16px;
+  bottom: 6px;
+  left: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+
+
+/* Local floating video */
+.local-wrapper {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
   width: 180px;
-  height: 120px;
-  object-fit: cover;
+  aspect-ratio: 16 / 9;
   border-radius: 10px;
+  overflow: hidden;
   border: 2px solid #4f46e5;
   background: black;
+  z-index: 10;
+}
+
+.local-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* video controls */
+.controls {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+}
+
+.controls button {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  background: #1f2937;
+  color: white;
+  font-size: 14px;
+}
+
+.controls button:hover {
+  background: #374151;
+}
+
+.controls .leave {
+  background: #dc2626;
+}
+
+.controls .leave:hover {
+  background: #b91c1c;
 }

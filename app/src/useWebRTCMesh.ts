@@ -86,6 +86,22 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     )
   }
 
+  const toggleAudio = (enabled: boolean) => {
+    localStream?.getAudioTracks().forEach(t => {
+      t.enabled = enabled
+    })
+  }
+
+  const toggleVideo = (enabled: boolean) => {
+    localStream?.getVideoTracks().forEach(t => {
+      t.enabled = enabled
+    })
+  }
+
+  const stopAllTracks = () => {
+    localStream?.getTracks().forEach(t => t.stop())
+  }
+
   return {
     localStream,
     remoteStreams,
@@ -93,5 +109,8 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     pendingCandidates,
     createPeer,
     removePeer,
+    toggleAudio,
+    toggleVideo,
+    stopAllTracks,
   }
 }
