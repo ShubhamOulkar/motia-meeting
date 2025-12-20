@@ -1,4 +1,7 @@
-import { useStreamGroup, useStreamEventHandler } from '@motiadev/stream-client-react'
+import {
+  useStreamGroup,
+  useStreamEventHandler,
+} from '@motiadev/stream-client-react'
 import { useEffect, useRef } from 'react'
 import { useWebRTCMesh } from './useWebRTCMesh'
 
@@ -8,19 +11,17 @@ interface RoomProps {
   username: string
 }
 
-// Type for members in the room
 interface RoomMember {
-  id: string 
-  userId: string
+  id: string // required by Motia
   username: string
 }
+
+const BASE_URL =
+  'https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud'
 
 export function Room({ roomId, userId, username }: RoomProps) {
   const localVideoRef = useRef<HTMLVideoElement>(null)
 
-  /**
-   * Subscribe to room members
-   */
   const { data: members, event } = useStreamGroup<RoomMember>({
     streamName: 'roomMembers',
     groupId: roomId,
@@ -29,30 +30,38 @@ export function Room({ roomId, userId, username }: RoomProps) {
   const mesh = useWebRTCMesh(roomId, userId)
 
   /**
-   * JOIN room + create offers to existing peers
+   * Join / Leave room
    */
   useEffect(() => {
-    let active = true
+    fetch(`${BASE_URL}/room/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, userId, username }),
+    })
 
-    ;(async () => {
-      // join room
-      await fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/join', {
+    return () => {
+      fetch(`${BASE_URL}/room/leave`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, userId, username }),
+        body: JSON.stringify({ roomId, userId }),
       })
+    }
+  }, [roomId, userId, username])
 
-      if (!active) return
+  /**
+   * Create offers to existing peers (joining peer only)
+   */
+  useEffect(() => {
+    for (const m of members) {
+      if (m.id === userId) continue
+      if (mesh.peers.current.has(m.id)) continue
 
-      // create offers to existing members
-      for (const m of members) {
-        if (m.userId === userId) continue
-
-        const pc = mesh.createPeer(m.userId)
+      ;(async () => {
+        const pc = mesh.createPeer(m.id)
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
 
-        await fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
+        await fetch(`${BASE_URL}/room/signal`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -62,21 +71,12 @@ export function Room({ roomId, userId, username }: RoomProps) {
             signal: { sdp: offer },
           }),
         })
-      }
-    })()
-
-    return () => {
-      active = false
-      fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/leave', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, userId }),
-      })
+      })()
     }
-  }, [roomId, userId, username, members, mesh])
+  }, [members, mesh, roomId, userId])
 
   /**
-   * Attach local stream to video
+   * Attach local stream
    */
   useEffect(() => {
     if (mesh.localStream && localVideoRef.current) {
@@ -85,36 +85,21 @@ export function Room({ roomId, userId, username }: RoomProps) {
   }, [mesh.localStream])
 
   /**
-   * Handle peer joined
+   * peer-joined (no-op)
    */
   useStreamEventHandler(
     {
       event,
       type: 'peer-joined',
-      listener: async ({ userId: peerId }) => {
+      listener: ({ userId: peerId }) => {
         if (peerId === userId) return
-
-        const pc = mesh.createPeer(peerId)
-        const offer = await pc.createOffer()
-        await pc.setLocalDescription(offer)
-
-        await fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId,
-            from: userId,
-            to: peerId,
-            signal: { sdp: offer },
-          }),
-        })
       },
     },
-    [event, mesh],
+    [event, userId],
   )
 
   /**
-   * Handle peer left
+   * peer-left
    */
   useStreamEventHandler(
     {
@@ -128,7 +113,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
   )
 
   /**
-   * Handle WebRTC signaling
+   * WebRTC signaling
    */
   useStreamEventHandler(
     {
@@ -147,7 +132,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
             const answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
 
-            await fetch('https://mjyp5h-wqs9qq.shubhamoulkar-6hak571nvv.motia.cloud/room/signal', {
+            await fetch(`${BASE_URL}/room/signal`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -165,7 +150,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
         }
       },
     },
-    [event, mesh],
+    [event, mesh, roomId, userId],
   )
 
   /**
