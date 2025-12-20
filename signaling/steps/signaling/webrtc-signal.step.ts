@@ -49,16 +49,17 @@ export const handler: Handlers['WebRTCSignal'] = async (
     }
 
     // Send to target peer
-    await streams.webrtcRoom.send(
+    await streams.roomMembers.send(
       {
-        groupId: roomId,
-        id: to,
+        groupId: roomId, // room
+        id: to,          // target user
       },
       {
         type: 'signal',
         data: { from, signal },
       },
     )
+
 
     console.log(`Signal sent from ${from} to ${to} in room ${roomId}`)
     return { status: 200, body: { success: true } }

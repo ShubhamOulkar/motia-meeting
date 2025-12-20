@@ -8,8 +8,7 @@ import { EventHandler, ApiRouteHandler, ApiResponse, MotiaStream, CronHandler } 
 
 declare module 'motia' {
   interface FlowContextStateStreams {
-    'webrtcRoom': MotiaStream<{}>
-    'roomMembers': MotiaStream<{ id: string; userId: string; username: string }>
+    'roomMembers': MotiaStream<{ id: string; userId: string; username: string; joinedAt?: string }>
   }
 
   interface Handlers {

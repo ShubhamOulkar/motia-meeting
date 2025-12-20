@@ -12,17 +12,23 @@ export const config: ApiRouteConfig = {
     username: z.string(),
   }),
   emits: [],
-  flows:['signaling']
+  flows: ['signaling'],
 }
 
 export const handler: Handlers['JoinRoom'] = async (
   req,
-  { streams }
+  { streams },
 ) => {
   const { roomId, userId, username } = req.body
 
   const members = await streams.roomMembers.getGroup(roomId)
 
+  // ✅ Prevent duplicate joins
+  if (members.find(m => m.userId === userId)) {
+    return { status: 200, body: { success: true } }
+  }
+
+  // ✅ Capacity limit
   if (members.length >= 5) {
     return {
       status: 403,
@@ -30,19 +36,21 @@ export const handler: Handlers['JoinRoom'] = async (
     }
   }
 
+  // ✅ Update presence FIRST
   await streams.roomMembers.set(roomId, userId, {
-    id: userId, 
+    id: userId,
     userId,
     username,
-    // joinedAt: new Date().toISOString(),
+    joinedAt: new Date().toISOString(),
   })
 
-  await streams.webrtcRoom.send(
+  // ✅ Notify others in the room
+  await streams.roomMembers.send(
     { groupId: roomId },
     {
       type: 'peer-joined',
       data: { userId, username },
-    }
+    },
   )
 
   return { status: 200, body: { success: true } }
