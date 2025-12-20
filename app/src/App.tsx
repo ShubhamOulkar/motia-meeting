@@ -9,31 +9,39 @@ export function App() {
   const [userId] = useState(() => crypto.randomUUID())
 
   if (joined) {
-    return <Room roomId={roomId} userId={userId} username={username} />
+    return (
+      <Room
+        roomId={roomId}
+        userId={userId}
+        username={username}
+      />
+    )
   }
 
   return (
-    <div style={{ padding: 24 }}>
-      <h2>Join Room</h2>
+    <div className="join-page">
+      <div className="join-card">
+        <h2>Join Room</h2>
 
-      <input
-        placeholder="Room ID"
-        value={roomId}
-        onChange={e => setRoomId(e.target.value)}
-      />
+        <input
+          placeholder="Room ID"
+          value={roomId}
+          onChange={e => setRoomId(e.target.value)}
+        />
 
-      <input
-        placeholder="Username"
-        value={username}
-        onChange={e => setUsername(e.target.value)}
-      />
+        <input
+          placeholder="Username"
+          value={username}
+          onChange={e => setUsername(e.target.value)}
+        />
 
-      <button
-        disabled={!roomId || !username}
-        onClick={() => setJoined(true)}
-      >
-        Join
-      </button>
+        <button
+          disabled={!roomId || !username}
+          onClick={() => setJoined(true)}
+        >
+          Join
+        </button>
+      </div>
     </div>
   )
 }

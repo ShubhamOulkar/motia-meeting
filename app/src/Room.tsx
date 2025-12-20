@@ -87,26 +87,26 @@ export function Room({ roomId, userId, username }: RoomProps) {
       const isOfferer = userId.localeCompare(m.id) < 0
       if (!isOfferer) continue
 
-      ;(async () => {
-        console.log('[OFFER] creating for', m.id)
-        const pc = mesh.createPeer(m.id)
+        ; (async () => {
+          console.log('[OFFER] creating for', m.id)
+          const pc = mesh.createPeer(m.id)
 
-        const offer = await pc.createOffer()
-        await pc.setLocalDescription(offer)
+          const offer = await pc.createOffer()
+          await pc.setLocalDescription(offer)
 
-        await fetch(`${BASE_URL}/room/signal`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId,
-            from: userId,
-            to: m.id,
-            signal: { sdp: offer },
-          }),
-        })
+          await fetch(`${BASE_URL}/room/signal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId,
+              from: userId,
+              to: m.id,
+              signal: { sdp: offer },
+            }),
+          })
 
-        console.log('[OFFER] sent to', m.id)
-      })()
+          console.log('[OFFER] sent to', m.id)
+        })()
     }
   }, [members, mesh, roomId, userId])
 
@@ -220,19 +220,29 @@ export function Room({ roomId, userId, username }: RoomProps) {
   /* UI                                                 */
   /* -------------------------------------------------- */
   return (
-    <>
-      <video ref={localVideoRef} autoPlay muted playsInline />
+    <div className="room">
+      {/* Remote videos */}
+      <div className="video-grid">
+        {mesh.remoteStreams.map(r => (
+          <video
+            key={r.userId}
+            autoPlay
+            playsInline
+            ref={el => {
+              if (el) el.srcObject = r.stream
+            }}
+          />
+        ))}
+      </div>
 
-      {mesh.remoteStreams.map(r => (
-        <video
-          key={r.userId}
-          autoPlay
-          playsInline
-          ref={el => {
-            if (el) el.srcObject = r.stream
-          }}
-        />
-      ))}
-    </>
+      {/* Local video (floating) */}
+      <video
+        ref={localVideoRef}
+        autoPlay
+        playsInline
+        muted
+        className="local-video"
+      />
+    </div>
   )
 }
