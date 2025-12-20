@@ -4,6 +4,7 @@ import {
 } from '@motiadev/stream-client-react'
 import { useEffect, useRef } from 'react'
 import { useWebRTCMesh } from './useWebRTCMesh'
+import { useStreamReadyEffect } from './useStreamReadyEffect'
 
 interface RoomProps {
   roomId: string
@@ -31,7 +32,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
 
   /* -------------------------------- Join / Leave -------------------------------- */
 
-  useEffect(() => {
+  useStreamReadyEffect(event, () => {
     fetch(`${BASE_URL}/room/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -55,6 +56,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
     }
   }, [roomId, userId, username])
 
+
   /* ------------------------- Offer creation (one side only) ------------------------- */
 
   useEffect(() => {
@@ -68,23 +70,23 @@ export function Room({ roomId, userId, username }: RoomProps) {
       const isOfferer = userId > m.id
       if (!isOfferer) continue
 
-      ;(async () => {
-        const pc = mesh.createPeer(m.id)
+        ; (async () => {
+          const pc = mesh.createPeer(m.id)
 
-        const offer = await pc.createOffer()
-        await pc.setLocalDescription(offer)
+          const offer = await pc.createOffer()
+          await pc.setLocalDescription(offer)
 
-        await fetch(`${BASE_URL}/room/signal`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId,
-            from: userId,
-            to: m.id,
-            signal: { sdp: offer },
-          }),
-        })
-      })()
+          await fetch(`${BASE_URL}/room/signal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId,
+              from: userId,
+              to: m.id,
+              signal: { sdp: offer },
+            }),
+          })
+        })()
     }
   }, [members, mesh, roomId, userId])
 
