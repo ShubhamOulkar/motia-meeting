@@ -52,11 +52,12 @@ export function Room({ roomId, userId, username }: RoomProps) {
    * Create offers to existing peers (joining peer only)
    */
   useEffect(() => {
+    if (!mesh.localStream) return
     for (const m of members) {
       if (m.id === userId) continue
-      if (mesh.peers.current.has(m.id)) continue
+      if (mesh.peers.current.has(m.id)) continue;
 
-      ;(async () => {
+      (async () => {
         const pc = mesh.createPeer(m.id)
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
@@ -129,6 +130,11 @@ export function Room({ roomId, userId, username }: RoomProps) {
           await pc.setRemoteDescription(signal.sdp)
 
           if (signal.sdp.type === 'offer') {
+            if (!mesh.localStream) {
+              console.warn('Local stream not ready, delaying answer')
+              return
+            }
+
             const answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
 
