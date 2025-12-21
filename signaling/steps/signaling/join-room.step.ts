@@ -29,12 +29,12 @@ export const handler: Handlers['JoinRoom'] = async (
   }
 
   // ✅ Capacity limit
-  // if (members.length >= 5) {
-  //   return {
-  //     status: 403,
-  //     body: { error: 'Room is full (max 5 users)' },
-  //   }
-  // }
+  if (members.length >= 2) {
+    return {
+      status: 403,
+      body: { error: 'Room is full (max 2 users)' },
+    }
+  }
 
   // ✅ Update presence FIRST
   await streams.roomMembers.set(roomId, userId, {

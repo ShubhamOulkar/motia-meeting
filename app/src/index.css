@@ -1,4 +1,3 @@
-/* -------- Reset -------- */
 * {
   box-sizing: border-box;
   font-family: system-ui, -apple-system, sans-serif;
@@ -67,6 +66,8 @@ body {
     #0f1115 70%
   );
   display: flex;
+  gap: 0;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
 }
@@ -84,18 +85,16 @@ body {
 
 /* Remote videos grid */
 .video-grid {
-  display: grid;
-  gap: 12px;
-  width: 100%;
+  padding: 16px;
+  width: 90%;
   height: 100%;
+  background: radial-gradient(
+    circle at center,
+    #1b1f2a 0%,
+    #0f1115 70%
+  );
+  border-radius: 16px;
 }
-
-/* Grid sizes based on participant count */
-.video-grid.cols-1 { grid-template-columns: repeat(1, 1fr); }
-.video-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
-.video-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
-.video-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
-
 
 .video-tile {
   position: relative;
@@ -105,13 +104,6 @@ body {
   border-radius: 10px;
   overflow: hidden;
 }
-
-.video-tile video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 
 .video-tile video {
   width: 100%;
@@ -190,4 +182,20 @@ body {
 
 .controls .leave:hover {
   background: #b91c1c;
+}
+
+
+/* Phones */
+@media (max-width: 600px) {
+  .stage {
+    height: 100%;
+    width: 100%;
+    padding: 8px;
+  }
+
+  .local-wrapper {
+    width: 120px;
+    bottom: 80px;
+    right: 12px;
+  }
 }

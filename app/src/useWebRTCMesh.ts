@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { API_URL } from './constants'
 
-const BASE_URL =
-  'https://mjyp5h-e99pxm.shubhamoulkar-6hak571nvv.motia.cloud'
+const BASE_URL = API_URL
 
 export function useWebRTCMesh(roomId: string, userId: string) {
   const peers = useRef<Map<string, RTCPeerConnection>>(new Map())
