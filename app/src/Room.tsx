@@ -231,7 +231,7 @@ export function Room({ roomId, userId, username }: RoomProps) {
       <div className="stage">
         <div className="video-grid">
           {mesh.remoteStreams.map(r => {
-            const member = members.find(m => m.userId === r.userId)
+            const member = members.find(m => m.id === r.userId)
             if (member?.username === username) return null
             return (
               <div key={r.userId} className="video-tile">
