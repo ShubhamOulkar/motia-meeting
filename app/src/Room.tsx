@@ -225,44 +225,43 @@ export function Room({ roomId, userId, username }: RoomProps) {
     window.location.reload()
   }
 
-  /* ---------------- UI ---------------- */
-
-  return (
+ return (
     <div className="room">
-      <div className="video-grid">
-        {mesh.remoteStreams.map(r => {
-          const member = members.find(m => m.id === r.userId)
-          if (member?.username === username) return null
-
-          return (
-            <div key={r.userId} className="video-tile">
-              <video
-                autoPlay
-                playsInline
-                ref={el => { if (el) el.srcObject = r.stream }}
-              />
-              <div className="name-overlay">
-                {member?.username ?? 'Unknown'}
+      <p>Room ID: {roomId}</p>
+      <div className="stage">
+        <div className="video-grid">
+          {mesh.remoteStreams.map(r => {
+            const member = members.find(m => m.userId === r.userId)
+            if (member?.username === username) return null
+            return (
+              <div key={r.userId} className="video-tile">
+                <video
+                  autoPlay
+                  playsInline
+                  ref={el => {
+                    if (el) el.srcObject = r.stream
+                  }}
+                />
+                <div className="name-overlay">{member?.username}</div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
 
       <div className="controls">
-        <button onClick={toggleMic}>
-          {micOn ? 'Mute' : 'Unmute'}
+        <button onClick={toggleMic}>{micOn ? 'Mute' : 'Unmute'}</button>
+        <button onClick={toggleCam}>{camOn ? 'Camera Off' : 'Camera On'}</button>
+        <button className="leave" onClick={leaveRoom}>
+          Leave
         </button>
-        <button onClick={toggleCam}>
-          {camOn ? 'Camera Off' : 'Camera On'}
-        </button>
-        <button onClick={leaveRoom}>Leave</button>
       </div>
 
       <div className="local-wrapper">
         <video
           ref={localVideoRef}
           autoPlay
+          muted
           playsInline
           className="local-video"
         />
