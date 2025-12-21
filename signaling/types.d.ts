@@ -13,6 +13,7 @@ declare module 'motia' {
 
   interface Handlers {
     'WebRTCSignal': ApiRouteHandler<{ roomId: string; from: string; to: string; signal: unknown }, unknown, never>
+    'GetTwilioTurnToken': ApiRouteHandler<Record<string, unknown>, unknown, never>
     'LeaveRoom': ApiRouteHandler<{ roomId: string; userId: string }, unknown, never>
     'JoinRoom': ApiRouteHandler<{ roomId: string; userId: string; username: string }, unknown, never>
   }

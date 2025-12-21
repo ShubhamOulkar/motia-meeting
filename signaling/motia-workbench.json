@@ -3,8 +3,12 @@
     "id": "signaling",
     "config": {
       "steps\\signaling\\webrtc-signal.step.ts": {
-        "x": 0,
+        "x": 17,
         "y": 0
+      },
+      "steps\\signaling\\nat.step.ts": {
+        "x": 461,
+        "y": 4
       },
       "steps\\signaling\\leave-room.step.ts": {
         "x": 226,

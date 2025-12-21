@@ -139,3 +139,5 @@ Instead of managing WebSocket servers, Custom message routing, In-memory room st
 - Notifies the remaining peer
 
 - Prevents stale connections
+
+> Note: You might get error WebRTC: ICE failed, add a TURN server and see about:webrtc for more details. I recommend to use TURN server sevice from twilio.

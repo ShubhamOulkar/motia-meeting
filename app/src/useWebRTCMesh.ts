@@ -7,32 +7,62 @@ export function useWebRTCMesh(roomId: string, userId: string) {
   const peers = useRef<Map<string, RTCPeerConnection>>(new Map())
   const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(new Map())
 
-  const [localStream, setLocalStream] =
-    useState<MediaStream | null>(null)
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
   const [remoteStreams, setRemoteStreams] = useState<
     { userId: string; stream: MediaStream }[]
   >([])
 
+  const [iceServers, setIceServers] = useState<RTCIceServer[] | null>(null)
+
+  /* -------------------------------------------------- */
+  /* Media */
+  /* -------------------------------------------------- */
   useEffect(() => {
     console.log('[MEDIA] requesting camera')
     navigator.mediaDevices
       .getUserMedia({ video: true, audio: true })
       .then(setLocalStream)
+      .catch(err => console.error('[MEDIA] error', err))
   }, [])
 
+  /* -------------------------------------------------- */
+  /* Fetch Twilio TURN servers ONCE per session */
+  /* -------------------------------------------------- */
+  useEffect(() => {
+    fetch(`${BASE_URL}/webrtc/turn`)
+      .then(r => r.json())
+      .then(data => {
+        console.log('[ICE] Twilio servers loaded')
+        setIceServers(data.iceServers)
+      })
+      .catch(err => {
+        console.error('[ICE] failed to load TURN servers', err)
+      })
+  }, [])
+
+  /* -------------------------------------------------- */
+  /* Peer creation */
+  /* -------------------------------------------------- */
   const createPeer = (peerId: string) => {
     const existing = peers.current.get(peerId)
-    if (existing && existing.connectionState !== 'closed')
+    if (existing && existing.connectionState !== 'closed') {
       return existing
+    }
+
+    if (!iceServers) {
+      console.warn('[PC] ICE servers not ready yet')
+      return
+    }
 
     console.log('[PC] create', peerId)
 
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      iceServers,
     })
 
-    localStream?.getTracks().forEach(t =>
-      pc.addTrack(t, localStream),
+    // Add local tracks
+    localStream?.getTracks().forEach(track =>
+      pc.addTrack(track, localStream),
     )
 
     pc.ontrack = e => {
@@ -46,6 +76,7 @@ export function useWebRTCMesh(roomId: string, userId: string) {
 
     pc.onicecandidate = e => {
       if (!e.candidate) return
+
       console.log('[ICE → SEND]', peerId)
 
       fetch(`${BASE_URL}/room/signal`, {
@@ -64,6 +95,9 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     return pc
   }
 
+  /* -------------------------------------------------- */
+  /* Cleanup */
+  /* -------------------------------------------------- */
   const removePeer = (peerId: string) => {
     console.log('[PC] remove', peerId)
     peers.current.get(peerId)?.close()
@@ -72,6 +106,9 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     setRemoteStreams(p => p.filter(s => s.userId !== peerId))
   }
 
+  /* -------------------------------------------------- */
+  /* Controls */
+  /* -------------------------------------------------- */
   const toggleAudio = (enabled: boolean) =>
     localStream?.getAudioTracks().forEach(t => (t.enabled = enabled))
 

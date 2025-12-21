@@ -1,4 +1,3 @@
-// room-members.stream.ts
 import { StreamConfig } from 'motia'
 import { z } from 'zod'
 
