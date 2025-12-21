@@ -12,7 +12,7 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     { userId: string; stream: MediaStream }[]
   >([])
 
-  const [iceServers, setIceServers] = useState<RTCIceServer[] | null>(null)
+  const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>(undefined)
 
   /* -------------------------------------------------- */
   /* Media */
@@ -47,11 +47,6 @@ export function useWebRTCMesh(roomId: string, userId: string) {
     const existing = peers.current.get(peerId)
     if (existing && existing.connectionState !== 'closed') {
       return existing
-    }
-
-    if (!iceServers) {
-      console.warn('[PC] ICE servers not ready yet')
-      return
     }
 
     console.log('[PC] create', peerId)
