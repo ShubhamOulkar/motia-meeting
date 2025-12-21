@@ -20,6 +20,7 @@ This project demonstrates a simple yet powerful setup for building P2P video cha
   - [Join Room (`POST /room/join`)](#join-room-post-roomjoin)
   - [WebRTC Signaling (`POST /room/signal`)](#webrtc-signaling-post-roomsignal)
   - [Leave Room (`POST /room/leave`)](#leave-room-post-roomleave)
+- [Demo video](https://youtu.be/XKELKBHOujA)
 
 
 ## Features
